@@ -1,0 +1,2376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="VoiceLink" />
+  <meta name="description" content="Peer-to-peer HD video and voice calling powered by WebRTC." />
+  <title>VoiceLink — Peer-to-Peer HD Video & Audio</title>
+
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%235865F2'/%3E%3Cstop offset='100%25' stop-color='%233BA55C'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cpath d='M168 176c0-17.7 14.3-32 32-32h112c17.7 0 32 14.3 32 32v160c0 17.7-14.3 32-32 32H200c-17.7 0-32-14.3-32-32V176zm208 44l64-44v160l-64-44v-72z' fill='%23ffffff'/%3E%3C/svg%3E" />
+
+  <!-- PeerJS Official CDN -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <style>
+    /* ==========================================================================
+       CSS VARIABLES & THEME TOKENS (Discord + FaceTime Inspired Dark UI)
+       ========================================================================== */
+    :root {
+      --bg-base: #0b0d12;
+      --bg-surface: #13161f;
+      --bg-elevated: #1c202d;
+      --bg-hover: #252a3a;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-focus: rgba(88, 101, 242, 0.6);
+
+      --text-primary: #f2f3f5;
+      --text-secondary: #949ba4;
+      --text-muted: #6d737c;
+
+      --accent-blurple: #5865f2;
+      --accent-blurple-hover: #4752c4;
+      --accent-green: #23a55a;
+      --accent-green-hover: #1a8245;
+      --accent-red: #da373c;
+      --accent-red-hover: #a1282c;
+      --accent-amber: #f0b232;
+
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-full: 9999px;
+
+      --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.65);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    /* ==========================================================================
+       RESET & BASE TYPOGRAPHY
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.45;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+      border: none;
+      outline: none;
+      background: none;
+    }
+
+    button {
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.12s ease, background-color 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* ==========================================================================
+       APP SHELL & LAYOUT
+       ========================================================================== */
+    .app-container {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      padding-left: var(--safe-left);
+      padding-right: var(--safe-right);
+    }
+
+    /* Header Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      background: rgba(19, 22, 31, 0.82);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-subtle);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent-blurple), var(--accent-green));
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 14px rgba(88, 101, 242, 0.35);
+    }
+
+    .brand-icon svg {
+      width: 19px;
+      height: 19px;
+      fill: #fff;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: var(--radius-full);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-amber);
+      box-shadow: 0 0 8px var(--accent-amber);
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .status-pill.online .status-dot {
+      background: var(--accent-green);
+      box-shadow: 0 0 10px var(--accent-green);
+    }
+
+    .status-pill.offline .status-dot {
+      background: var(--accent-red);
+      box-shadow: 0 0 10px var(--accent-red);
+    }
+
+    .btn-icon-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: var(--radius-full);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .btn-icon-pill:hover {
+      background: var(--bg-hover);
+    }
+
+    /* Main Workspace Grid */
+    .workspace {
+      flex: 1;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 880px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        padding: 14px;
+        gap: 16px;
+      }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    /* ==========================================================================
+       YOUR ID & DIRECT DIAL CARD
+       ========================================================================== */
+    .left-column {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .id-display-box {
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .my-id-code {
+      font-family: "SF Mono", "Fira Code", ui-monospace, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: #ffffff;
+      user-select: all;
+    }
+
+    .id-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-secondary {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      padding: 9px 13px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      font-size: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-hover);
+    }
+
+    .btn-danger-ghost {
+      color: #f38b8e;
+      background: rgba(218, 55, 60, 0.12);
+      border: 1px solid rgba(218, 55, 60, 0.25);
+    }
+
+    .btn-danger-ghost:hover {
+      background: rgba(218, 55, 60, 0.22);
+    }
+
+    .helper-text {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    /* Direct Call Form */
+    .dial-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .input-group {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-field {
+      width: 100%;
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 13px 16px;
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .input-field:focus {
+      border-color: var(--accent-blurple);
+      box-shadow: 0 0 0 3px rgba(88, 101, 242, 0.2);
+    }
+
+    .input-code {
+      font-family: "SF Mono", "Fira Code", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: lowercase;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--accent-green);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.95rem;
+      padding: 13px 18px;
+      border-radius: var(--radius-md);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 6px 20px rgba(35, 165, 90, 0.3);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-green-hover);
+    }
+
+    .btn-blurple {
+      background: var(--accent-blurple);
+      box-shadow: 0 6px 20px rgba(88, 101, 242, 0.3);
+    }
+
+    .btn-blurple:hover {
+      background: var(--accent-blurple-hover);
+    }
+
+    /* ==========================================================================
+       CONTACTS DIRECTORY
+       ========================================================================== */
+    .contacts-toolbar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .search-wrapper {
+      flex: 1;
+      position: relative;
+    }
+
+    .search-wrapper svg {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      stroke: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      padding-left: 38px;
+      padding-top: 10px;
+      padding-bottom: 10px;
+      font-size: 0.9rem;
+    }
+
+    .contact-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 520px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .contact-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+
+    .contact-item:hover {
+      background: var(--bg-hover);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .contact-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #5865f2, #8045dd);
+      color: #fff;
+      font-weight: 700;
+      font-size: 1rem;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      text-transform: uppercase;
+    }
+
+    .contact-details {
+      min-width: 0;
+    }
+
+    .contact-name {
+      font-weight: 600;
+      font-size: 0.96rem;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .contact-id {
+      font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      letter-spacing: 0.06em;
+    }
+
+    .contact-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .action-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-full);
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-secondary);
+    }
+
+    .action-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--text-primary);
+    }
+
+    .action-btn.call-btn {
+      background: rgba(35, 165, 90, 0.18);
+      color: #4ade80;
+    }
+
+    .action-btn.call-btn:hover {
+      background: var(--accent-green);
+      color: #fff;
+    }
+
+    .action-btn.del-btn:hover {
+      background: rgba(218, 55, 60, 0.22);
+      color: #f87171;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 38px 16px;
+      color: var(--text-secondary);
+      border: 1px dashed var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    .empty-state p {
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+    }
+
+    /* ==========================================================================
+       MODALS (ADD / EDIT CONTACT)
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      place-items: center;
+      padding: 20px;
+      z-index: 60;
+    }
+
+    .modal-backdrop.active {
+      display: grid;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-lg);
+      animation: popIn 0.18s ease-out;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .modal-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .form-field {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    /* ==========================================================================
+       FULL-SCREEN INCOMING CALL OVERLAY (FaceTime Style)
+       ========================================================================== */
+    .incoming-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: radial-gradient(circle at 50% 25%, #232946 0%, #0b0d12 75%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(48px + var(--safe-top)) 24px calc(54px + var(--safe-bottom));
+      text-align: center;
+    }
+
+    .incoming-overlay.active {
+      display: flex;
+    }
+
+    .caller-badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: var(--radius-full);
+      background: rgba(88, 101, 242, 0.2);
+      border: 1px solid rgba(88, 101, 242, 0.45);
+      color: #a5b4fc;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 24px;
+    }
+
+    .pulse-avatar {
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-blurple), var(--accent-green));
+      display: grid;
+      place-items: center;
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: #fff;
+      margin: 0 auto 20px;
+      position: relative;
+      box-shadow: 0 0 0 0 rgba(88, 101, 242, 0.6);
+      animation: ringPulse 1.8s infinite;
+    }
+
+    @keyframes ringPulse {
+      0% { box-shadow: 0 0 0 0 rgba(88, 101, 242, 0.65); }
+      70% { box-shadow: 0 0 0 28px rgba(88, 101, 242, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(88, 101, 242, 0); }
+    }
+
+    .incoming-name {
+      font-size: 1.85rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .incoming-id {
+      font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 1.1rem;
+      color: var(--text-secondary);
+      letter-spacing: 0.12em;
+    }
+
+    .incoming-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 48px;
+      width: 100%;
+      max-width: 380px;
+    }
+
+    .call-decision-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-circle-lg {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn-accept {
+      background: var(--accent-green);
+    }
+
+    .btn-accept:hover {
+      background: var(--accent-green-hover);
+    }
+
+    .btn-decline {
+      background: var(--accent-red);
+    }
+
+    .btn-decline:hover {
+      background: var(--accent-red-hover);
+    }
+
+    .decision-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    /* ==========================================================================
+       ACTIVE VIDEO CALL STAGE (HD Full-Viewport FaceTime + Discord Stage)
+       ========================================================================== */
+    .call-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: #06070a;
+      display: none;
+      flex-direction: column;
+    }
+
+    .call-stage.active {
+      display: flex;
+    }
+
+    .remote-video-container {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at center, #161a26 0%, #06070a 100%);
+    }
+
+    #remoteVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #000;
+    }
+
+    .call-hud-top {
+      position: absolute;
+      top: calc(16px + var(--safe-top));
+      left: calc(16px + var(--safe-left));
+      right: calc(16px + var(--safe-right));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .call-peer-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: var(--radius-full);
+      background: rgba(15, 18, 26, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .call-peer-name {
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .call-timer {
+      font-family: "SF Mono", ui-monospace, monospace;
+      font-size: 0.82rem;
+      color: #4ade80;
+      font-weight: 600;
+    }
+
+    .call-state-banner {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: rgba(6, 7, 10, 0.65);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 5;
+      text-align: center;
+      padding: 24px;
+    }
+
+    .call-state-banner.hidden {
+      display: none;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(255, 255, 255, 0.15);
+      border-top-color: var(--accent-blurple);
+      border-radius: 50%;
+      animation: spin 0.85s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Local Picture-in-Picture (PiP) */
+    .local-pip {
+      position: absolute;
+      bottom: calc(106px + var(--safe-bottom));
+      right: calc(18px + var(--safe-right));
+      width: 132px;
+      height: 184px;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: #141720;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      z-index: 12;
+      transition: width 0.2s ease, height 0.2s ease;
+    }
+
+    @media (min-width: 768px) {
+      .local-pip {
+        width: 220px;
+        height: 140px;
+      }
+    }
+
+    #localVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    .pip-camera-off {
+      position: absolute;
+      inset: 0;
+      display: none;
+      place-items: center;
+      background: #1c202d;
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .pip-camera-off.visible {
+      display: grid;
+    }
+
+    /* Bottom Floating Control Dock */
+    .call-controls-dock {
+      position: absolute;
+      bottom: calc(22px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 20px;
+      border-radius: var(--radius-full);
+      background: rgba(19, 22, 31, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+      z-index: 15;
+    }
+
+    .ctrl-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .ctrl-btn.off {
+      background: #ffffff;
+      color: #0b0d12;
+    }
+
+    .ctrl-btn.hangup {
+      background: var(--accent-red);
+      width: 60px;
+      height: 52px;
+      border-radius: var(--radius-full);
+    }
+
+    .ctrl-btn.hangup:hover {
+      background: var(--accent-red-hover);
+    }
+
+    /* ==========================================================================
+       TOAST NOTIFICATION BANNER
+       ========================================================================== */
+    .toast-container {
+      position: fixed;
+      top: calc(16px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: calc(100% - 32px);
+      max-width: 420px;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      background: rgba(28, 32, 45, 0.96);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-primary);
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      font-size: 0.88rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      animation: slideDown 0.22s ease-out;
+    }
+
+    .toast.error {
+      border-left: 4px solid var(--accent-red);
+    }
+
+    .toast.success {
+      border-left: 4px solid var(--accent-green);
+    }
+
+    .toast.info {
+      border-left: 4px solid var(--accent-blurple);
+    }
+
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" style="stroke:none;fill:#fff;">
+            <path d="M15 8v8H5V8h10m1-2H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4V7c0-.55-.45-1-1-1z"/>
+          </svg>
+        </div>
+        <span>VoiceLink</span>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="notifPermBtn" class="btn-icon-pill" title="Enable Desktop/Mobile Notifications">
+          <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="notifPermLabel">Enable Alerts</span>
+        </button>
+
+        <div id="connectionStatus" class="status-pill" role="status" aria-live="polite">
+          <span class="status-dot"></span>
+          <span id="connectionStatusText">Connecting...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN DASHBOARD -->
+    <main class="workspace">
+      <!-- LEFT COLUMN: PERMANENT ID & DIRECT CALL -->
+      <div class="left-column">
+        <!-- Permanent ID Card -->
+        <section class="card" aria-labelledby="your-id-heading">
+          <div class="card-header">
+            <h2 id="your-id-heading" class="card-title">Your Permanent ID</h2>
+            <button type="button" id="reconnectBtn" class="btn-secondary" style="padding:5px 10px;font-size:0.76rem;" title="Reconnect to PeerJS signaling network">
+              Reconnect
+            </button>
+          </div>
+
+          <div class="id-display-box">
+            <span id="myPeerIdDisplay" class="my-id-code">------</span>
+            <div class="id-actions">
+              <button type="button" id="copyIdBtn" class="btn-secondary" title="Copy ID to clipboard">
+                <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <span class="helper-text">Share this 6-character ID to receive calls.</span>
+            <button type="button" id="generateNewIdBtn" class="btn-secondary btn-danger-ghost" style="padding:7px 11px;font-size:0.78rem;">
+              Generate New ID
+            </button>
+          </div>
+        </section>
+
+        <!-- Direct Call Card -->
+        <section class="card" aria-labelledby="direct-call-heading">
+          <div class="card-header">
+            <h2 id="direct-call-heading" class="card-title">Start Video Call</h2>
+          </div>
+
+          <form id="directCallForm" class="dial-form" autocomplete="off">
+            <div class="input-group">
+              <input
+                type="text"
+                id="targetPeerInput"
+                class="input-field input-code"
+                placeholder="Enter 6-char ID (e.g. x7k2qp)"
+                maxlength="6"
+                minlength="6"
+                pattern="[a-z0-9]{6}"
+                spellcheck="false"
+                autocapitalize="none"
+                required
+                aria-label="Recipient 6-character ID"
+              />
+            </div>
+            <button type="submit" id="startCallBtn" class="btn-primary">
+              <svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+              <span>Call Now</span>
+            </button>
+          </form>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN: CONTACTS -->
+      <section class="card" aria-labelledby="contacts-heading">
+        <div class="card-header">
+          <h2 id="contacts-heading" class="card-title">Contacts</h2>
+          <button type="button" id="openAddContactBtn" class="btn-primary btn-blurple" style="width:auto;padding:8px 14px;font-size:0.84rem;">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Add Contact</span>
+          </button>
+        </div>
+
+        <div class="contacts-toolbar">
+          <div class="search-wrapper">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input
+              type="search"
+              id="contactSearchInput"
+              class="input-field search-input"
+              placeholder="Search contacts by name or ID..."
+              aria-label="Search contacts"
+            />
+          </div>
+        </div>
+
+        <div id="contactList" class="contact-list" role="list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ADD / EDIT CONTACT MODAL -->
+  <div id="contactModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
+    <div class="modal-card">
+      <h3 id="contactModalTitle" class="modal-title">Add Contact</h3>
+      <form id="contactForm" autocomplete="off">
+        <input type="hidden" id="editingContactOriginalId" value="" />
+        <div class="form-field">
+          <label for="contactNameInput" class="form-label">Name</label>
+          <input
+            type="text"
+            id="contactNameInput"
+            class="input-field"
+            placeholder="e.g. Alex Rivera"
+            maxlength="40"
+            required
+          />
+        </div>
+        <div class="form-field">
+          <label for="contactIdInput" class="form-label">6-Character VoiceLink ID</label>
+          <input
+            type="text"
+            id="contactIdInput"
+            class="input-field input-code"
+            placeholder="e.g. a9j4tm"
+            maxlength="6"
+            minlength="6"
+            pattern="[a-z0-9]{6}"
+            spellcheck="false"
+            autocapitalize="none"
+            required
+          />
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="cancelContactModalBtn" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn-primary btn-blurple" style="width:auto;">Save Contact</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FULL-SCREEN INCOMING CALL OVERLAY -->
+  <div id="incomingCallOverlay" class="incoming-overlay" role="dialog" aria-modal="true" aria-labelledby="incomingCallerName">
+    <div>
+      <div class="caller-badge">Incoming VoiceLink Video Call</div>
+      <div id="incomingCallerAvatar" class="pulse-avatar">?</div>
+      <div id="incomingCallerName" class="incoming-name">Unknown Caller</div>
+      <div id="incomingCallerId" class="incoming-id">------</div>
+    </div>
+
+    <div class="incoming-actions">
+      <div class="call-decision-group">
+        <button type="button" id="declineCallBtn" class="btn-circle-lg btn-decline" aria-label="Decline call">
+          <svg viewBox="0 0 24 24" style="width:30px;height:30px;"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/></svg>
+        </button>
+        <span class="decision-label">Decline</span>
+      </div>
+
+      <div class="call-decision-group">
+        <button type="button" id="acceptCallBtn" class="btn-circle-lg btn-accept" aria-label="Accept call">
+          <svg viewBox="0 0 24 24" style="width:30px;height:30px;"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+        </button>
+        <span class="decision-label">Accept</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACTIVE HD VIDEO CALL STAGE -->
+  <div id="activeCallStage" class="call-stage" role="region" aria-label="Active video call">
+    <div class="remote-video-container">
+      <!-- iOS Safari Compatibility: autoplay, playsinline, webkit-playsinline -->
+      <video id="remoteVideo" autoplay playsinline webkit-playsinline></video>
+
+      <div class="call-hud-top">
+        <div class="call-peer-pill">
+          <span class="status-dot" style="background:#23a55a;box-shadow:0 0 8px #23a55a;"></span>
+          <span id="activePeerLabel" class="call-peer-name">Connecting...</span>
+          <span id="callTimer" class="call-timer">00:00</span>
+        </div>
+      </div>
+
+      <div id="callStateBanner" class="call-state-banner">
+        <div class="spinner"></div>
+        <div id="callStateMessage" style="font-weight:700;font-size:1.1rem;">Calling peer...</div>
+        <div id="callStateSubtext" class="helper-text">Waiting for recipient to answer</div>
+      </div>
+
+      <div class="local-pip">
+        <video id="localVideo" autoplay muted playsinline webkit-playsinline></video>
+        <div id="pipCameraOff" class="pip-camera-off">Camera Off</div>
+      </div>
+
+      <div class="call-controls-dock">
+        <button type="button" id="toggleMicBtn" class="ctrl-btn" title="Mute / Unmute Microphone" aria-label="Toggle Microphone">
+          <svg id="micIconOn" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          <svg id="micIconOff" viewBox="0 0 24 24" style="display:none;"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+
+        <button type="button" id="toggleCamBtn" class="ctrl-btn" title="Enable / Disable Camera" aria-label="Toggle Camera">
+          <svg id="camIconOn" viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+          <svg id="camIconOff" viewBox="0 0 24 24" style="display:none;"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        </button>
+
+        <button type="button" id="hangupBtn" class="ctrl-btn hangup" title="End Call" aria-label="Hang Up">
+          <svg viewBox="0 0 24 24" style="width:24px;height:24px;"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="toast-container" aria-live="assertive"></div>
+
+  <script>
+    /**
+     * ==========================================================================
+     * VOICELINK — PRODUCTION P2P WEBRTC & PEERJS CLIENT
+     * ==========================================================================
+     */
+    (function () {
+      'use strict';
+
+      /* ------------------------------------------------------------------------
+       * 1. STORAGE KEYS & APPLICATION STATE
+       * ------------------------------------------------------------------------ */
+      const STORAGE_KEYS = {
+        USER_ID: 'voicelink_permanent_user_id_v1',
+        CONTACTS: 'voicelink_contacts_v1'
+      };
+
+      const state = {
+        myId: null,
+        peer: null,
+        localStream: null,
+        activeCall: null,
+        incomingCall: null,
+        dataConn: null,
+        isMicMuted: false,
+        isCamOff: false,
+        callTimerInterval: null,
+        callSeconds: 0,
+        outgoingTimeout: null,
+        incomingTimeout: null,
+        reconnectAttempts: 0,
+        activeNotification: null
+      };
+
+      /* ------------------------------------------------------------------------
+       * 2. DOM REFERENCES
+       * ------------------------------------------------------------------------ */
+      const dom = {
+        myPeerIdDisplay: document.getElementById('myPeerIdDisplay'),
+        copyIdBtn: document.getElementById('copyIdBtn'),
+        generateNewIdBtn: document.getElementById('generateNewIdBtn'),
+        reconnectBtn: document.getElementById('reconnectBtn'),
+        connectionStatus: document.getElementById('connectionStatus'),
+        connectionStatusText: document.getElementById('connectionStatusText'),
+        notifPermBtn: document.getElementById('notifPermBtn'),
+        notifPermLabel: document.getElementById('notifPermLabel'),
+
+        directCallForm: document.getElementById('directCallForm'),
+        targetPeerInput: document.getElementById('targetPeerInput'),
+        startCallBtn: document.getElementById('startCallBtn'),
+
+        contactSearchInput: document.getElementById('contactSearchInput'),
+        contactList: document.getElementById('contactList'),
+        openAddContactBtn: document.getElementById('openAddContactBtn'),
+        contactModal: document.getElementById('contactModal'),
+        contactModalTitle: document.getElementById('contactModalTitle'),
+        contactForm: document.getElementById('contactForm'),
+        editingContactOriginalId: document.getElementById('editingContactOriginalId'),
+        contactNameInput: document.getElementById('contactNameInput'),
+        contactIdInput: document.getElementById('contactIdInput'),
+        cancelContactModalBtn: document.getElementById('cancelContactModalBtn'),
+
+        incomingCallOverlay: document.getElementById('incomingCallOverlay'),
+        incomingCallerAvatar: document.getElementById('incomingCallerAvatar'),
+        incomingCallerName: document.getElementById('incomingCallerName'),
+        incomingCallerId: document.getElementById('incomingCallerId'),
+        acceptCallBtn: document.getElementById('acceptCallBtn'),
+        declineCallBtn: document.getElementById('declineCallBtn'),
+
+        activeCallStage: document.getElementById('activeCallStage'),
+        remoteVideo: document.getElementById('remoteVideo'),
+        localVideo: document.getElementById('localVideo'),
+        pipCameraOff: document.getElementById('pipCameraOff'),
+        activePeerLabel: document.getElementById('activePeerLabel'),
+        callTimer: document.getElementById('callTimer'),
+        callStateBanner: document.getElementById('callStateBanner'),
+        callStateMessage: document.getElementById('callStateMessage'),
+        callStateSubtext: document.getElementById('callStateSubtext'),
+
+        toggleMicBtn: document.getElementById('toggleMicBtn'),
+        micIconOn: document.getElementById('micIconOn'),
+        micIconOff: document.getElementById('micIconOff'),
+        toggleCamBtn: document.getElementById('toggleCamBtn'),
+        camIconOn: document.getElementById('camIconOn'),
+        camIconOff: document.getElementById('camIconOff'),
+        hangupBtn: document.getElementById('hangupBtn'),
+
+        toastContainer: document.getElementById('toastContainer')
+      };
+
+      /* ------------------------------------------------------------------------
+       * 3. TOAST & STATUS UTILITIES
+       * ------------------------------------------------------------------------ */
+      function showToast(message, type = 'info', duration = 4200) {
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        toast.textContent = message;
+        dom.toastContainer.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(-8px)';
+          toast.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, duration);
+      }
+
+      function setNetworkStatus(statusState, label) {
+        dom.connectionStatus.classList.remove('online', 'offline');
+        if (statusState === 'online') {
+          dom.connectionStatus.classList.add('online');
+        } else if (statusState === 'offline') {
+          dom.connectionStatus.classList.add('offline');
+        }
+        dom.connectionStatusText.textContent = label;
+      }
+
+      /* ------------------------------------------------------------------------
+       * 4. PERMANENT 6-CHARACTER USER ID MANAGEMENT
+       * ------------------------------------------------------------------------ */
+      function generateSixCharId() {
+        // Excludes visually ambiguous characters (0, o, 1, l) for clean readability
+        const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
+        const array = new Uint32Array(6);
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(array);
+        } else {
+          for (let i = 0; i < 6; i++) {
+            array[i] = Math.floor(Math.random() * chars.length);
+          }
+        }
+        let id = '';
+        for (let i = 0; i < 6; i++) {
+          id += chars[array[i] % chars.length];
+        }
+        return id;
+      }
+
+      function loadOrCreatePermanentId() {
+        let savedId = null;
+        try {
+          savedId = localStorage.getItem(STORAGE_KEYS.USER_ID);
+        } catch (err) {
+          console.warn('localStorage read failed:', err);
+        }
+
+        if (savedId && /^[a-z0-9]{6}$/.test(savedId)) {
+          state.myId = savedId;
+        } else {
+          state.myId = generateSixCharId();
+          try {
+            localStorage.setItem(STORAGE_KEYS.USER_ID, state.myId);
+          } catch (err) {
+            console.warn('localStorage write failed:', err);
+          }
+        }
+        dom.myPeerIdDisplay.textContent = state.myId;
+      }
+
+      function regenerateUserId() {
+        if (state.activeCall || state.incomingCall) {
+          showToast('End your current call before generating a new ID.', 'error');
+          return;
+        }
+        const confirmed = window.confirm(
+          'Generate a new 6-character ID? Contacts who saved your old ID will need your new ID to call you.'
+        );
+        if (!confirmed) return;
+
+        state.myId = generateSixCharId();
+        try {
+          localStorage.setItem(STORAGE_KEYS.USER_ID, state.myId);
+        } catch (err) {
+          console.warn('localStorage write failed:', err);
+        }
+        dom.myPeerIdDisplay.textContent = state.myId;
+        showToast(`New ID generated: ${state.myId}`, 'success');
+        initPeerConnection();
+      }
+
+      /* ------------------------------------------------------------------------
+       * 5. WEB AUDIO API RINGTONE SYNTHESIZER (iOS & Desktop Reliable)
+       * ------------------------------------------------------------------------ */
+      const RingtoneEngine = (function () {
+        let audioCtx = null;
+        let loopTimer = null;
+        let isPlaying = false;
+
+        function ensureContext() {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) {
+              audioCtx = new AudioContextClass();
+            }
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+        }
+
+        function playChimeBurst() {
+          if (!isPlaying) return;
+          ensureContext();
+          if (!audioCtx) return;
+
+          const now = audioCtx.currentTime;
+          const notes = [587.33, 880.0, 1174.66]; // D5 -> A5 -> D6 harmonious FaceTime-like triad
+
+          notes.forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+            gain.gain.setValueAtTime(0.0001, now + idx * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.14 + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.75);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(now + idx * 0.14);
+            osc.stop(now + idx * 0.14 + 0.8);
+          });
+        }
+
+        return {
+          unlock() {
+            ensureContext();
+          },
+          start() {
+            if (isPlaying) return;
+            isPlaying = true;
+            playChimeBurst();
+            loopTimer = setInterval(playChimeBurst, 2400);
+          },
+          stop() {
+            isPlaying = false;
+            if (loopTimer) {
+              clearInterval(loopTimer);
+              loopTimer = null;
+            }
+          }
+        };
+      })();
+
+      // Unlock Web Audio on first user gesture (crucial for iPhone/iPad Safari)
+      ['touchstart', 'click', 'keydown'].forEach((evt) => {
+        window.addEventListener(evt, () => RingtoneEngine.unlock(), { once: true, passive: true });
+      });
+
+      /* ------------------------------------------------------------------------
+       * 6. BROWSER NOTIFICATIONS
+       * ------------------------------------------------------------------------ */
+      function updateNotificationButtonState() {
+        if (!('Notification' in window)) {
+          dom.notifPermBtn.style.display = 'none';
+          return;
+        }
+        if (Notification.permission === 'granted') {
+          dom.notifPermLabel.textContent = 'Alerts On';
+          dom.notifPermBtn.style.borderColor = 'rgba(35, 165, 90, 0.45)';
+        } else if (Notification.permission === 'denied') {
+          dom.notifPermLabel.textContent = 'Alerts Blocked';
+        } else {
+          dom.notifPermLabel.textContent = 'Enable Alerts';
+        }
+      }
+
+      async function requestNotificationPermission() {
+        if (!('Notification' in window)) {
+          showToast('Browser notifications are not supported on this device.', 'error');
+          return;
+        }
+        if (Notification.permission === 'granted') {
+          showToast('Call notifications are already enabled.', 'success');
+          return;
+        }
+        if (Notification.permission === 'denied') {
+          showToast('Notifications are blocked in your browser settings.', 'error');
+          return;
+        }
+        try {
+          const result = await Notification.requestPermission();
+          updateNotificationButtonState();
+          if (result === 'granted') {
+            showToast('Incoming call notifications enabled.', 'success');
+          }
+        } catch (err) {
+          console.warn('Notification permission request error:', err);
+        }
+      }
+
+      function triggerIncomingCallNotification(callerId) {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        closeIncomingCallNotification();
+
+        try {
+          const notif = new Notification('VoiceLink', {
+            body: `Incoming call from ${callerId}`,
+            tag: 'voicelink-incoming-call',
+            requireInteraction: true
+          });
+
+          notif.onclick = () => {
+            window.focus();
+            notif.close();
+          };
+
+          state.activeNotification = notif;
+        } catch (err) {
+          console.warn('Notification creation failed:', err);
+        }
+      }
+
+      function closeIncomingCallNotification() {
+        if (state.activeNotification) {
+          try {
+            state.activeNotification.close();
+          } catch (_) {}
+          state.activeNotification = null;
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+       * 7. CONTACTS STORAGE & CRUD
+       * ------------------------------------------------------------------------ */
+      function getContacts() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.CONTACTS);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          console.warn('Failed to parse contacts:', err);
+          return [];
+        }
+      }
+
+      function saveContacts(contacts) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(contacts));
+        } catch (err) {
+          showToast('Unable to save contact to local storage.', 'error');
+        }
+      }
+
+      function findContactById(peerId) {
+        const clean = String(peerId || '').trim().toLowerCase();
+        return getContacts().find((c) => c.id === clean) || null;
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      function renderContacts() {
+        const query = dom.contactSearchInput.value.trim().toLowerCase();
+        const contacts = getContacts();
+        const filtered = contacts.filter(
+          (c) => c.name.toLowerCase().includes(query) || c.id.toLowerCase().includes(query)
+        );
+
+        dom.contactList.innerHTML = '';
+
+        if (filtered.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.innerHTML = query
+            ? `<p>No contacts match "<strong>${escapeHtml(query)}</strong>".</p>`
+            : `<p>No saved contacts yet. Add friends by their 6-character ID for one-tap calling.</p>`;
+          dom.contactList.appendChild(empty);
+          return;
+        }
+
+        filtered.forEach((contact) => {
+          const item = document.createElement('div');
+          item.className = 'contact-item';
+          item.setAttribute('role', 'listitem');
+
+          const initials = contact.name
+            .split(' ')
+            .map((part) => part[0])
+            .join('')
+            .slice(0, 2)
+            .toUpperCase() || '?';
+
+          item.innerHTML = `
+            <div class="contact-meta">
+              <div class="avatar">${escapeHtml(initials)}</div>
+              <div class="contact-details">
+                <div class="contact-name">${escapeHtml(contact.name)}</div>
+                <div class="contact-id">${escapeHtml(contact.id)}</div>
+              </div>
+            </div>
+            <div class="contact-actions">
+              <button type="button" class="action-btn call-btn" data-action="call" data-id="${escapeHtml(contact.id)}" title="Call ${escapeHtml(contact.name)}" aria-label="Call ${escapeHtml(contact.name)}">
+                <svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+              </button>
+              <button type="button" class="action-btn" data-action="edit" data-id="${escapeHtml(contact.id)}" title="Edit contact" aria-label="Edit ${escapeHtml(contact.name)}">
+                <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              </button>
+              <button type="button" class="action-btn del-btn" data-action="delete" data-id="${escapeHtml(contact.id)}" title="Delete contact" aria-label="Delete ${escapeHtml(contact.name)}">
+                <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </button>
+            </div>
+          `;
+
+          dom.contactList.appendChild(item);
+        });
+      }
+
+      function openContactModal(editContact = null) {
+        if (editContact) {
+          dom.contactModalTitle.textContent = 'Edit Contact';
+          dom.editingContactOriginalId.value = editContact.id;
+          dom.contactNameInput.value = editContact.name;
+          dom.contactIdInput.value = editContact.id;
+        } else {
+          dom.contactModalTitle.textContent = 'Add Contact';
+          dom.editingContactOriginalId.value = '';
+          dom.contactNameInput.value = '';
+          dom.contactIdInput.value = '';
+        }
+        dom.contactModal.classList.add('active');
+        setTimeout(() => dom.contactNameInput.focus(), 50);
+      }
+
+      function closeContactModal() {
+        dom.contactModal.classList.remove('active');
+        dom.contactForm.reset();
+        dom.editingContactOriginalId.value = '';
+      }
+
+      function handleSaveContact(e) {
+        e.preventDefault();
+        const name = dom.contactNameInput.value.trim();
+        const id = dom.contactIdInput.value.trim().toLowerCase();
+        const originalId = dom.editingContactOriginalId.value.trim().toLowerCase();
+
+        if (!name) {
+          showToast('Please enter a contact name.', 'error');
+          return;
+        }
+        if (!/^[a-z0-9]{6}$/.test(id)) {
+          showToast('ID must be exactly 6 lowercase letters or numbers.', 'error');
+          return;
+        }
+        if (id === state.myId) {
+          showToast('You cannot add your own ID as a contact.', 'error');
+          return;
+        }
+
+        let contacts = getContacts();
+
+        if (originalId) {
+          // Editing existing contact
+          const duplicate = contacts.find((c) => c.id === id && c.id !== originalId);
+          if (duplicate) {
+            showToast(`ID "${id}" is already saved under ${duplicate.name}.`, 'error');
+            return;
+          }
+          contacts = contacts.map((c) => (c.id === originalId ? { name, id } : c));
+          showToast('Contact updated.', 'success');
+        } else {
+          // Creating new contact
+          const existing = contacts.find((c) => c.id === id);
+          if (existing) {
+            showToast(`ID "${id}" is already saved under ${existing.name}.`, 'error');
+            return;
+          }
+          contacts.unshift({ name, id });
+          showToast(`Saved ${name} (${id}).`, 'success');
+        }
+
+        saveContacts(contacts);
+        renderContacts();
+        closeContactModal();
+      }
+
+      function handleDeleteContact(id) {
+        const contact = findContactById(id);
+        if (!contact) return;
+        const confirmed = window.confirm(`Delete ${contact.name} (${contact.id}) from contacts?`);
+        if (!confirmed) return;
+
+        const updated = getContacts().filter((c) => c.id !== id);
+        saveContacts(updated);
+        renderContacts();
+        showToast('Contact removed.', 'info');
+      }
+
+      /* ------------------------------------------------------------------------
+       * 8. MEDIA STREAM CAPTURE (iPhone/iPad Safari, Chrome, Edge Resilient)
+       * ------------------------------------------------------------------------ */
+      async function acquireLocalMedia() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('UNSUPPORTED_BROWSER');
+        }
+
+        // Stop any stale tracks before requesting new hardware access
+        stopLocalMedia();
+
+        try {
+          // Request HD video + echo-cancelled audio
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+              facingMode: 'user'
+            },
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true
+            }
+          });
+          state.localStream = stream;
+          attachLocalVideo(stream);
+          return stream;
+        } catch (err) {
+          // Fallback to basic constraints if HD constraints fail on older iOS devices
+          if (err.name === 'OverconstrainedError' || err.name === 'ConstraintNotSatisfiedError') {
+            const fallbackStream = await navigator.mediaDevices.getUserMedia({
+              video: true,
+              audio: true
+            });
+            state.localStream = fallbackStream;
+            attachLocalVideo(fallbackStream);
+            return fallbackStream;
+          }
+          throw err;
+        }
+      }
+
+      function attachLocalVideo(stream) {
+        dom.localVideo.srcObject = stream;
+        dom.localVideo.muted = true;
+        dom.localVideo.play().catch(() => {});
+        state.isMicMuted = false;
+        state.isCamOff = false;
+        updateMediaControlUI();
+      }
+
+      function stopLocalMedia() {
+        if (state.localStream) {
+          state.localStream.getTracks().forEach((track) => {
+            try {
+              track.stop();
+            } catch (_) {}
+          });
+          state.localStream = null;
+        }
+        dom.localVideo.srcObject = null;
+      }
+
+      function mapMediaErrorToMessage(err) {
+        if (!err) return 'Unable to access camera or microphone.';
+        if (err.message === 'UNSUPPORTED_BROWSER') {
+          return 'Camera/microphone API requires HTTPS or localhost.';
+        }
+        switch (err.name) {
+          case 'NotAllowedError':
+          case 'PermissionDeniedError':
+            return 'Camera or microphone permission denied. Please allow access in your browser settings.';
+          case 'NotFoundError':
+          case 'DevicesNotFoundError':
+            return 'No camera or microphone found on this device.';
+          case 'NotReadableError':
+          case 'TrackStartError':
+            return 'Camera or microphone is already in use by another app.';
+          default:
+            return `Media device error: ${err.message || err.name}`;
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+       * 9. PEERJS SIGNALING & WEBRTC CALL MANAGEMENT
+       * ------------------------------------------------------------------------ */
+      function initPeerConnection() {
+        if (typeof Peer === 'undefined') {
+          setNetworkStatus('offline', 'PeerJS Failed');
+          showToast('Failed to load PeerJS library. Check your internet connection.', 'error');
+          return;
+        }
+
+        if (state.peer) {
+          try {
+            state.peer.destroy();
+          } catch (_) {}
+          state.peer = null;
+        }
+
+        setNetworkStatus('connecting', 'Connecting...');
+
+        // Connect to public PeerJS cloud broker with reliable STUN servers
+        const peer = new Peer(state.myId, {
+          debug: 1,
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' },
+              { urls: 'stun:stun2.l.google.com:19302' },
+              { urls: 'stun:global.stun.twilio.com:3478' }
+            ]
+          }
+        });
+
+        state.peer = peer;
+
+        // Guard against hanging in "Connecting..." state indefinitely
+        const bootTimeout = setTimeout(() => {
+          if (peer && !peer.open && !peer.destroyed) {
+            setNetworkStatus('offline', 'Signaling Timeout');
+            showToast('Signaling server took too long to respond. Click Reconnect.', 'error');
+          }
+        }, 12000);
+
+        peer.on('open', (id) => {
+          clearTimeout(bootTimeout);
+          state.reconnectAttempts = 0;
+          setNetworkStatus('online', 'Ready');
+        });
+
+        // Handle incoming media calls (NEVER auto-answer)
+        peer.on('call', (mediaConnection) => {
+          handleIncomingMediaCall(mediaConnection);
+        });
+
+        // Handle lightweight control messages (decline, hangup, busy)
+        peer.on('connection', (conn) => {
+          setupDataChannel(conn);
+        });
+
+        peer.on('disconnected', () => {
+          setNetworkStatus('offline', 'Disconnected');
+          if (state.reconnectAttempts < 3 && peer && !peer.destroyed) {
+            state.reconnectAttempts += 1;
+            setTimeout(() => {
+              if (peer && !peer.destroyed && peer.disconnected) {
+                peer.reconnect();
+              }
+            }, 2000);
+          }
+        });
+
+        peer.on('close', () => {
+          setNetworkStatus('offline', 'Offline');
+        });
+
+        peer.on('error', (err) => {
+          clearTimeout(bootTimeout);
+          console.error('PeerJS error:', err);
+
+          switch (err.type) {
+            case 'peer-unavailable':
+              showToast('User unavailable or offline. Verify their 6-character ID.', 'error');
+              cleanupCallState();
+              break;
+            case 'unavailable-id':
+              setNetworkStatus('offline', 'ID In Use');
+              showToast('This ID is currently active in another tab or device.', 'error');
+              break;
+            case 'network':
+            case 'server-error':
+            case 'socket-error':
+            case 'socket-closed':
+              setNetworkStatus('offline', 'Connection Error');
+              showToast('PeerJS signaling connection problem. Tap Reconnect.', 'error');
+              break;
+            default:
+              showToast(`Connection error: ${err.message || err.type}`, 'error');
+          }
+        });
+      }
+
+      /* ------------------------------------------------------------------------
+       * 10. DATA CHANNEL FOR INSTANT CALL SIGNALING (HANGUP / DECLINE / BUSY)
+       * ------------------------------------------------------------------------ */
+      function setupDataChannel(conn) {
+        conn.on('data', (payload) => {
+          if (!payload || typeof payload !== 'object') return;
+
+          if (payload.type === 'DECLINED') {
+            showToast('Call was declined by the recipient.', 'info');
+            cleanupCallState();
+          } else if (payload.type === 'HANGUP') {
+            showToast('Call disconnected.', 'info');
+            cleanupCallState();
+          } else if (payload.type === 'BUSY') {
+            showToast('User is currently on another call.', 'info');
+            cleanupCallState();
+          }
+        });
+      }
+
+      function sendControlSignal(targetId, type) {
+        if (!state.peer || state.peer.disconnected || state.peer.destroyed) return;
+        try {
+          if (state.dataConn && state.dataConn.open && state.dataConn.peer === targetId) {
+            state.dataConn.send({ type });
+            return;
+          }
+          const conn = state.peer.connect(targetId, { reliable: true });
+          conn.on('open', () => {
+            conn.send({ type });
+            setTimeout(() => conn.close(), 500);
+          });
+        } catch (_) {}
+      }
+
+      /* ------------------------------------------------------------------------
+       * 11. OUTGOING CALL FLOW
+       * ------------------------------------------------------------------------ */
+      async function initiateOutgoingCall(rawTargetId) {
+        const targetId = String(rawTargetId || '').trim().toLowerCase();
+
+        if (!/^[a-z0-9]{6}$/.test(targetId)) {
+          showToast('Please enter a valid 6-character ID.', 'error');
+          return;
+        }
+        if (targetId === state.myId) {
+          showToast('You cannot call your own ID.', 'error');
+          return;
+        }
+        if (!state.peer || !state.peer.open) {
+          showToast('Not connected to signaling network. Click Reconnect first.', 'error');
+          return;
+        }
+        if (state.activeCall || state.incomingCall) {
+          showToast('You are already in a call.', 'error');
+          return;
+        }
+
+        const savedContact = findContactById(targetId);
+        const displayName = savedContact ? `${savedContact.name} (${targetId})` : targetId;
+
+        // Show Call Stage immediately so user sees feedback & never gets stuck
+        openCallStage(displayName, 'Requesting camera & microphone...', 'Please allow permissions if prompted');
+
+        let stream;
+        try {
+          stream = await acquireLocalMedia();
+        } catch (err) {
+          showToast(mapMediaErrorToMessage(err), 'error', 6000);
+          cleanupCallState();
+          return;
+        }
+
+        updateCallBanner(`Calling ${displayName}...`, 'Ringing recipient...');
+
+        // Open control data connection alongside media call
+        try {
+          const dataConn = state.peer.connect(targetId, { reliable: true });
+          state.dataConn = dataConn;
+          setupDataChannel(dataConn);
+        } catch (_) {}
+
+        const mediaCall = state.peer.call(targetId, stream, {
+          metadata: { callerId: state.myId }
+        });
+
+        if (!mediaCall) {
+          showToast('Failed to initiate call. Please try again.', 'error');
+          cleanupCallState();
+          return;
+        }
+
+        state.activeCall = mediaCall;
+        bindMediaCallEvents(mediaCall, displayName);
+
+        // 35-second ring timeout so outgoing calls never hang forever
+        state.outgoingTimeout = setTimeout(() => {
+          if (state.activeCall && !dom.remoteVideo.srcObject) {
+            sendControlSignal(targetId, 'HANGUP');
+            showToast('No answer. User unavailable.', 'info');
+            cleanupCallState();
+          }
+        }, 35000);
+      }
+
+      /* ------------------------------------------------------------------------
+       * 12. INCOMING CALL FLOW (NO AUTO-ANSWER + RINGTONE + NOTIFICATION)
+       * ------------------------------------------------------------------------ */
+      function handleIncomingMediaCall(mediaConnection) {
+        const callerId = (
+          (mediaConnection.metadata && mediaConnection.metadata.callerId) ||
+          mediaConnection.peer ||
+          'unknown'
+        ).toLowerCase();
+
+        // Reject automatically if already busy on an active call
+        if (state.activeCall || state.incomingCall) {
+          sendControlSignal(callerId, 'BUSY');
+          try {
+            mediaConnection.close();
+          } catch (_) {}
+          return;
+        }
+
+        state.incomingCall = mediaConnection;
+
+        const savedContact = findContactById(callerId);
+        dom.incomingCallerName.textContent = savedContact ? savedContact.name : `Caller ${callerId}`;
+        dom.incomingCallerId.textContent = callerId;
+        dom.incomingCallerAvatar.textContent = savedContact
+          ? savedContact.name.slice(0, 2).toUpperCase()
+          : callerId.slice(0, 2).toUpperCase();
+
+        dom.incomingCallOverlay.classList.add('active');
+
+        // Start looping ringtone & browser notification
+        RingtoneEngine.start();
+        triggerIncomingCallNotification(callerId);
+
+        // If caller cancels before we answer
+        mediaConnection.on('close', () => {
+          if (state.incomingCall === mediaConnection) {
+            showToast('Caller hung up.', 'info');
+            cleanupCallState();
+          }
+        });
+
+        mediaConnection.on('error', () => {
+          if (state.incomingCall === mediaConnection) {
+            cleanupCallState();
+          }
+        });
+
+        // Auto-dismiss after 40s unanswered
+        state.incomingTimeout = setTimeout(() => {
+          if (state.incomingCall === mediaConnection) {
+            showToast(`Missed call from ${callerId}`, 'info');
+            cleanupCallState();
+          }
+        }, 40000);
+      }
+
+      async function acceptIncomingCall() {
+        const incoming = state.incomingCall;
+        if (!incoming) return;
+
+        // Stop ringtone & notification immediately
+        RingtoneEngine.stop();
+        closeIncomingCallNotification();
+        clearTimeout(state.incomingTimeout);
+        state.incomingTimeout = null;
+
+        const callerId = incoming.peer.toLowerCase();
+        const savedContact = findContactById(callerId);
+        const displayName = savedContact ? `${savedContact.name} (${callerId})` : callerId;
+
+        dom.incomingCallOverlay.classList.remove('active');
+        openCallStage(displayName, 'Connecting video & audio...', 'Securing peer-to-peer stream');
+
+        let stream;
+        try {
+          stream = await acquireLocalMedia();
+        } catch (err) {
+          showToast(mapMediaErrorToMessage(err), 'error', 6000);
+          sendControlSignal(callerId, 'DECLINED');
+          try {
+            incoming.close();
+          } catch (_) {}
+          cleanupCallState();
+          return;
+        }
+
+        state.activeCall = incoming;
+        state.incomingCall = null;
+
+        // Answer the PeerJS call with our local media stream
+        incoming.answer(stream);
+        bindMediaCallEvents(incoming, displayName);
+      }
+
+      function declineIncomingCall() {
+        const incoming = state.incomingCall;
+        RingtoneEngine.stop();
+        closeIncomingCallNotification();
+
+        if (incoming) {
+          sendControlSignal(incoming.peer, 'DECLINED');
+          try {
+            incoming.close();
+          } catch (_) {}
+        }
+        cleanupCallState();
+      }
+
+      /* ------------------------------------------------------------------------
+       * 13. MEDIA STREAM BINDING & CALL CONTROLS
+       * ------------------------------------------------------------------------ */
+      function bindMediaCallEvents(mediaCall, displayName) {
+        mediaCall.on('stream', (remoteStream) => {
+          clearTimeout(state.outgoingTimeout);
+          state.outgoingTimeout = null;
+
+          dom.remoteVideo.srcObject = remoteStream;
+          dom.remoteVideo.play().catch(() => {});
+
+          hideCallBanner();
+          startCallTimer();
+        });
+
+        // Monitor underlying ICE connection state for reliable disconnect detection
+        if (mediaCall.peerConnection) {
+          mediaCall.peerConnection.oniceconnectionstatechange = () => {
+            const iceState = mediaCall.peerConnection.iceConnectionState;
+            if (iceState === 'disconnected' || iceState === 'failed' || iceState === 'closed') {
+              showToast('Call disconnected.', 'info');
+              cleanupCallState();
+            }
+          };
+        }
+
+        mediaCall.on('close', () => {
+          showToast('Call disconnected.', 'info');
+          cleanupCallState();
+        });
+
+        mediaCall.on('error', (err) => {
+          console.error('MediaConnection error:', err);
+          showToast('Call disconnected due to a network error.', 'error');
+          cleanupCallState();
+        });
+      }
+
+      function hangUpActiveCall() {
+        RingtoneEngine.stop();
+        closeIncomingCallNotification();
+
+        const peerId =
+          (state.activeCall && state.activeCall.peer) ||
+          (state.incomingCall && state.incomingCall.peer);
+
+        if (peerId) {
+          sendControlSignal(peerId, 'HANGUP');
+        }
+
+        cleanupCallState();
+      }
+
+      function cleanupCallState() {
+        RingtoneEngine.stop();
+        closeIncomingCallNotification();
+
+        clearTimeout(state.outgoingTimeout);
+        state.outgoingTimeout = null;
+        clearTimeout(state.incomingTimeout);
+        state.incomingTimeout = null;
+
+        stopCallTimer();
+
+        if (state.activeCall) {
+          try {
+            state.activeCall.close();
+          } catch (_) {}
+          state.activeCall = null;
+        }
+
+        if (state.incomingCall) {
+          try {
+            state.incomingCall.close();
+          } catch (_) {}
+          state.incomingCall = null;
+        }
+
+        if (state.dataConn) {
+          try {
+            state.dataConn.close();
+          } catch (_) {}
+          state.dataConn = null;
+        }
+
+        stopLocalMedia();
+        dom.remoteVideo.srcObject = null;
+
+        dom.incomingCallOverlay.classList.remove('active');
+        dom.activeCallStage.classList.remove('active');
+        dom.pipCameraOff.classList.remove('visible');
+      }
+
+      function openCallStage(peerLabel, statusTitle, statusSub) {
+        dom.activePeerLabel.textContent = peerLabel;
+        dom.callTimer.textContent = '00:00';
+        updateCallBanner(statusTitle, statusSub);
+        dom.activeCallStage.classList.add('active');
+      }
+
+      function updateCallBanner(title, subtext) {
+        dom.callStateMessage.textContent = title;
+        dom.callStateSubtext.textContent = subtext || '';
+        dom.callStateBanner.classList.remove('hidden');
+      }
+
+      function hideCallBanner() {
+        dom.callStateBanner.classList.add('hidden');
+      }
+
+      function startCallTimer() {
+        stopCallTimer();
+        state.callSeconds = 0;
+        dom.callTimer.textContent = '00:00';
+        state.callTimerInterval = setInterval(() => {
+          state.callSeconds += 1;
+          const mins = String(Math.floor(state.callSeconds / 60)).padStart(2, '0');
+          const secs = String(state.callSeconds % 60).padStart(2, '0');
+          dom.callTimer.textContent = `${mins}:${secs}`;
+        }, 1000);
+      }
+
+      function stopCallTimer() {
+        if (state.callTimerInterval) {
+          clearInterval(state.callTimerInterval);
+          state.callTimerInterval = null;
+        }
+        state.callSeconds = 0;
+      }
+
+      function toggleMicrophone() {
+        if (!state.localStream) return;
+        const audioTracks = state.localStream.getAudioTracks();
+        if (audioTracks.length === 0) return;
+
+        state.isMicMuted = !state.isMicMuted;
+        audioTracks.forEach((track) => {
+          track.enabled = !state.isMicMuted;
+        });
+        updateMediaControlUI();
+      }
+
+      function toggleCamera() {
+        if (!state.localStream) return;
+        const videoTracks = state.localStream.getVideoTracks();
+        if (videoTracks.length === 0) return;
+
+        state.isCamOff = !state.isCamOff;
+        videoTracks.forEach((track) => {
+          track.enabled = !state.isCamOff;
+        });
+        updateMediaControlUI();
+      }
+
+      function updateMediaControlUI() {
+        dom.toggleMicBtn.classList.toggle('off', state.isMicMuted);
+        dom.micIconOn.style.display = state.isMicMuted ? 'none' : 'block';
+        dom.micIconOff.style.display = state.isMicMuted ? 'block' : 'none';
+
+        dom.toggleCamBtn.classList.toggle('off', state.isCamOff);
+        dom.camIconOn.style.display = state.isCamOff ? 'none' : 'block';
+        dom.camIconOff.style.display = state.isCamOff ? 'block' : 'none';
+        dom.pipCameraOff.classList.toggle('visible', state.isCamOff);
+      }
+
+      /* ------------------------------------------------------------------------
+       * 14. CLIPBOARD COPY & EVENT LISTENERS
+       * ------------------------------------------------------------------------ */
+      async function copyMyIdToClipboard() {
+        if (!state.myId) return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(state.myId);
+          } else {
+            const temp = document.createElement('input');
+            temp.value = state.myId;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            temp.remove();
+          }
+          showToast(`Copied ID "${state.myId}" to clipboard.`, 'success');
+        } catch (err) {
+          showToast('Unable to copy ID automatically.', 'error');
+        }
+      }
+
+      function bindEventListeners() {
+        dom.copyIdBtn.addEventListener('click', copyMyIdToClipboard);
+        dom.generateNewIdBtn.addEventListener('click', regenerateUserId);
+        dom.reconnectBtn.addEventListener('click', () => {
+          state.reconnectAttempts = 0;
+          initPeerConnection();
+        });
+        dom.notifPermBtn.addEventListener('click', requestNotificationPermission);
+
+        // Direct Call Form
+        dom.targetPeerInput.addEventListener('input', (e) => {
+          e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6);
+        });
+        dom.directCallForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          initiateOutgoingCall(dom.targetPeerInput.value);
+        });
+
+        // Contacts Toolbar & Delegated List Actions
+        dom.contactSearchInput.addEventListener('input', renderContacts);
+        dom.openAddContactBtn.addEventListener('click', () => openContactModal(null));
+        dom.cancelContactModalBtn.addEventListener('click', closeContactModal);
+        dom.contactModal.addEventListener('click', (e) => {
+          if (e.target === dom.contactModal) closeContactModal();
+        });
+
+        dom.contactIdInput.addEventListener('input', (e) => {
+          e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6);
+        });
+        dom.contactForm.addEventListener('submit', handleSaveContact);
+
+        dom.contactList.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const action = btn.getAttribute('data-action');
+          const id = btn.getAttribute('data-id');
+
+          if (action === 'call') {
+            initiateOutgoingCall(id);
+          } else if (action === 'edit') {
+            const contact = findContactById(id);
+            if (contact) openContactModal(contact);
+          } else if (action === 'delete') {
+            handleDeleteContact(id);
+          }
+        });
+
+        // Incoming Call Controls
+        dom.acceptCallBtn.addEventListener('click', acceptIncomingCall);
+        dom.declineCallBtn.addEventListener('click', declineIncomingCall);
+
+        // Active Call Controls
+        dom.toggleMicBtn.addEventListener('click', toggleMicrophone);
+        dom.toggleCamBtn.addEventListener('click', toggleCamera);
+        dom.hangupBtn.addEventListener('click', hangUpActiveCall);
+
+        // Cleanly close connections when tab closes
+        window.addEventListener('beforeunload', () => {
+          cleanupCallState();
+          if (state.peer && !state.peer.destroyed) {
+            state.peer.destroy();
+          }
+        });
+      }
+
+      /* ------------------------------------------------------------------------
+       * 15. SERVICE WORKER REGISTRATION (PWA)
+       * ------------------------------------------------------------------------ */
+      function registerServiceWorker() {
+        if ('serviceWorker' in navigator) {
+          window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js').catch((err) => {
+              console.warn('Service Worker registration skipped:', err);
+            });
+          });
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+       * 16. INITIALIZE APPLICATION
+       * ------------------------------------------------------------------------ */
+      function bootstrap() {
+        loadOrCreatePermanentId();
+        renderContacts();
+        updateNotificationButtonState();
+        bindEventListeners();
+        initPeerConnection();
+        registerServiceWorker();
+      }
+
+      bootstrap();
+    })();
+  </script>
+</body>
+</html>
